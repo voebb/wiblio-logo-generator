@@ -1,0 +1,322 @@
+@use "lib/viewport";
+
+.wiblio-logo-generator {
+  --d-input-border-radius: var(
+    --w-border-radius-lg,
+    var(--d-border-radius-large)
+  );
+  max-inline-size: 76rem;
+  margin-inline: auto;
+  padding-block: var(--space-6) var(--space-10);
+
+  &__header {
+    margin-block-end: var(--space-6);
+
+    h1 {
+      margin-block: var(--space-2);
+    }
+  }
+
+  &__workspace {
+    display: grid;
+    gap: var(--space-6);
+
+    @include viewport.from(md) {
+      grid-template-columns: minmax(16rem, 21rem) minmax(0, 1fr);
+    }
+  }
+
+  &__kinds {
+    margin-block: 0 var(--space-5);
+    margin-inline: 0;
+    padding: 0;
+  }
+
+  &__presets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__controls {
+    min-inline-size: 0;
+    padding: var(--space-5);
+    border: 1px solid var(--content-border-color);
+    border-radius: var(--w-border-radius-lg, var(--d-border-radius-large));
+    background: var(--secondary);
+
+    h2 {
+      margin-block-end: var(--space-5);
+      font-size: var(--font-up-1);
+    }
+
+    .form-kit {
+      --form-kit-max-input: 100%;
+      --form-kit-small-input: 100%;
+      --form-kit-medium-input: 100%;
+      --form-kit-large-input: 100%;
+    }
+  }
+
+  &__result {
+    min-inline-size: 0;
+  }
+
+  &__variants {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin-block-end: var(--space-4);
+  }
+
+  &__variant {
+    display: flex;
+    min-inline-size: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--content-border-color);
+    border-radius: var(--w-border-radius-md, var(--d-border-radius));
+    color: var(--primary);
+    background: var(--secondary);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--content-border-color-hover, var(--tertiary));
+      background: var(--w-hover-neutral, var(--d-hover));
+    }
+
+    &[data-mode="light"] {
+      color-scheme: light;
+      color: var(--wiblio-logo-default-foreground, var(--primary));
+      background: var(--wiblio-logo-default-background, var(--secondary));
+    }
+
+    &[data-mode="dark"] {
+      color-scheme: dark;
+      color: var(--wiblio-logo-inverted-foreground, var(--primary));
+      background: var(
+        --wiblio-logo-inverted-background,
+        light-dark(var(--primary), var(--secondary))
+      );
+    }
+
+    &[aria-pressed="true"] {
+      border-color: var(--content-border-color-hover, var(--tertiary));
+      background: var(--d-selected);
+      cursor: default;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--tertiary);
+      outline-offset: 2px;
+    }
+
+    img {
+      inline-size: 100%;
+      block-size: 3.5rem;
+      object-fit: contain;
+    }
+
+    span {
+      overflow-wrap: anywhere;
+      font-size: var(--font-down-1);
+    }
+  }
+
+  &__preview {
+    display: grid;
+    min-block-size: 19rem;
+    place-items: center;
+    padding: clamp(1rem, 4vw, 2.5rem);
+    border: 1px solid var(--content-border-color);
+    border-radius: var(--w-border-radius-md, var(--d-border-radius));
+    background-color: var(--secondary);
+    background-image:
+      linear-gradient(45deg, var(--primary-very-low) 25%, transparent 25%),
+      linear-gradient(-45deg, var(--primary-very-low) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, var(--primary-very-low) 75%),
+      linear-gradient(-45deg, transparent 75%, var(--primary-very-low) 75%);
+    background-size: 1.5rem 1.5rem;
+    background-position:
+      0 0,
+      0 0.75rem,
+      0.75rem -0.75rem,
+      -0.75rem 0;
+
+    &[data-output="print"] {
+      padding: var(--space-4);
+    }
+
+    &[data-mode="light"] {
+      color-scheme: light;
+      background-color: var(--wiblio-logo-default-background, var(--secondary));
+    }
+
+    &[data-mode="dark"] {
+      background-color: var(
+        --wiblio-logo-inverted-background,
+        light-dark(var(--primary), var(--secondary))
+      );
+      background-image: none;
+    }
+  }
+
+  &__artwork {
+    display: block;
+    inline-size: 100%;
+    max-block-size: 34rem;
+    object-fit: contain;
+  }
+
+  &__status,
+  &__export-hint {
+    color: var(--primary-high);
+    font-size: var(--font-down-1);
+    overflow-wrap: anywhere;
+  }
+
+  &__status {
+    padding-block-start: var(--space-2);
+  }
+
+  &__error {
+    color: var(--danger);
+  }
+
+  &__demo {
+    padding: var(--space-3);
+    border-inline-start: 3px solid var(--highlight);
+    background: var(--highlight-low);
+    overflow-wrap: anywhere;
+  }
+
+  &__downloads {
+    --form-kit-gutter-y: 0;
+    --form-kit-medium-input: 100%;
+    display: grid;
+    grid-template-columns: minmax(8rem, 12rem) auto;
+    align-items: center;
+    justify-content: start;
+    gap: var(--space-2);
+    margin-block-start: var(--space-4);
+
+    .form-kit__control-select {
+      inline-size: 100%;
+    }
+  }
+
+  &__download {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    padding: 0;
+    border-radius: 50%;
+  }
+}
+
+.wiblio-logo-preset-card {
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--content-border-color);
+  border-radius: var(--w-border-radius-lg, var(--d-border-radius-large));
+  background: var(--primary-low);
+
+  &__title {
+    margin-block: 0 var(--space-2);
+    font-size: var(--font-up-1);
+  }
+
+  &__assets {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--space-2);
+    margin-block-end: var(--space-2);
+  }
+
+  &__asset {
+    display: grid;
+    min-inline-size: 0;
+    min-block-size: 8rem;
+    place-items: center;
+    padding: var(--space-3);
+    border: 1px solid var(--content-border-color);
+    border-radius: var(--w-border-radius-md, var(--d-border-radius));
+    background: var(--secondary);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--content-border-color-hover, var(--tertiary));
+      background: var(--w-hover-neutral, var(--d-hover));
+    }
+
+    &[data-mode="light"] {
+      color-scheme: light;
+      background: var(--wiblio-logo-default-background, var(--secondary));
+    }
+
+    &[data-mode="dark"] {
+      color-scheme: dark;
+      background: var(
+        --wiblio-logo-inverted-background,
+        light-dark(var(--primary), var(--secondary))
+      );
+    }
+
+    &[aria-pressed="true"] {
+      border-color: var(--content-border-color-hover, var(--tertiary));
+      background: var(--d-selected);
+      cursor: default;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--tertiary);
+      outline-offset: 2px;
+    }
+
+    img {
+      display: block;
+      inline-size: 100%;
+      block-size: 6.5rem;
+      object-fit: contain;
+    }
+  }
+
+  &__form {
+    --form-kit-max-input: 100%;
+    --form-kit-small-input: 100%;
+    --form-kit-medium-input: 100%;
+    --form-kit-large-input: 100%;
+    --form-kit-gutter-y: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+
+    .form-kit__container {
+      min-inline-size: 0;
+    }
+
+    .form-kit__control-select {
+      inline-size: 100%;
+    }
+  }
+
+  &__download {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  &__error {
+    margin-block: var(--space-2) 0;
+    color: var(--danger);
+  }
+}
