@@ -4,7 +4,7 @@ import sinon from "sinon";
 import { setupRenderingTest } from "discourse/tests/helpers/component-test";
 import formKit from "discourse/tests/helpers/form-kit-helper";
 import { i18n } from "discourse-i18n";
-import WiblioLogoGenerator from "discourse/plugins/wiblio-logo/discourse/components/wiblio-logo-generator";
+import WiblioLogoGenerator from "discourse/plugins/wiblio-logo-generator/discourse/components/wiblio-logo-generator";
 
 module("Integration | Component | WiblioLogoGenerator", function (hooks) {
   setupRenderingTest(hooks);

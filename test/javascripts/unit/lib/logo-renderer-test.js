@@ -1,10 +1,10 @@
 import { module, test } from "qunit";
-import brand from "discourse/plugins/wiblio-logo/discourse/lib/brand-glyphs";
+import brand from "discourse/plugins/wiblio-logo-generator/discourse/lib/brand-glyphs";
 import {
   labelLayout,
   pngBlob,
   renderLogo,
-} from "discourse/plugins/wiblio-logo/discourse/lib/logo-renderer";
+} from "discourse/plugins/wiblio-logo-generator/discourse/lib/logo-renderer";
 
 const MODEL = {
   palettes: {

@@ -1,5 +1,5 @@
-import brand from "discourse/plugins/wiblio-logo/discourse/lib/brand-glyphs";
-import { LOGO_PRESETS } from "discourse/plugins/wiblio-logo/discourse/lib/logo-presets";
+import brand from "discourse/plugins/wiblio-logo-generator/discourse/lib/brand-glyphs";
+import { LOGO_PRESETS } from "discourse/plugins/wiblio-logo-generator/discourse/lib/logo-presets";
 
 const NS = "http://www.w3.org/2000/svg";
 const BODY_WIDTH = 360;

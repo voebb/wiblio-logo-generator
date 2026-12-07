@@ -1,6 +1,6 @@
 # Prototype files
 
-All source changes are additions under `plugins/wiblio-logo/`, an independent
+All source changes are additions under `plugins/wiblio-logo-generator/`, an independent
 local Git repository. No existing theme, community-plugin, or core source file
 was changed. Paths below are relative to that plugin directory.
 

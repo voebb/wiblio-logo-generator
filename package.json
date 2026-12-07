@@ -1,5 +1,5 @@
 {
-  "name": "wiblio-logo",
+  "name": "wiblio-logo-generator",
   "private": true,
   "devDependencies": {
     "@discourse/lint-configs": "3.2.0",

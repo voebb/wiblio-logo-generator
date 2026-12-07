@@ -7,12 +7,12 @@ import Form from "discourse/components/form";
 import DButton from "discourse/ui-kit/d-button";
 import dConcatClass from "discourse/ui-kit/helpers/d-concat-class";
 import { i18n } from "discourse-i18n";
-import { LOGO_PRESETS } from "discourse/plugins/wiblio-logo/discourse/lib/logo-presets";
+import { LOGO_PRESETS } from "discourse/plugins/wiblio-logo-generator/discourse/lib/logo-presets";
 import {
   download,
   pngBlob,
   renderLogo,
-} from "discourse/plugins/wiblio-logo/discourse/lib/logo-renderer";
+} from "discourse/plugins/wiblio-logo-generator/discourse/lib/logo-renderer";
 
 export default class WiblioLogoPresetCard extends Component {
   @tracked exporting = false;

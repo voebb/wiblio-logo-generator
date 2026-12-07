@@ -8,14 +8,14 @@ import { trustHTML } from "@ember/template";
 import Form from "discourse/components/form";
 import DButton from "discourse/ui-kit/d-button";
 import { i18n } from "discourse-i18n";
-import WiblioLogoPresetCard from "discourse/plugins/wiblio-logo/discourse/components/wiblio-logo-preset-card";
-import { LOGO_PRESETS } from "discourse/plugins/wiblio-logo/discourse/lib/logo-presets";
+import WiblioLogoPresetCard from "discourse/plugins/wiblio-logo-generator/discourse/components/wiblio-logo-preset-card";
+import { LOGO_PRESETS } from "discourse/plugins/wiblio-logo-generator/discourse/lib/logo-presets";
 import {
   download,
   pngBlob,
   PRINT_PAGE,
   renderLogo,
-} from "discourse/plugins/wiblio-logo/discourse/lib/logo-renderer";
+} from "discourse/plugins/wiblio-logo-generator/discourse/lib/logo-renderer";
 
 const INITIAL_DATA = {
   preset: "community",

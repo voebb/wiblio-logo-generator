@@ -94,11 +94,11 @@ configuration.
 Run the request specs from the Discourse root with plugins enabled:
 
 ```sh
-LOAD_PLUGINS=1 bin/rspec plugins/wiblio-logo/spec/requests/generator_controller_spec.rb
-bin/lint --fix plugins/wiblio-logo
+LOAD_PLUGINS=1 bin/rspec plugins/wiblio-logo-generator/spec/requests/generator_controller_spec.rb
+bin/lint --fix plugins/wiblio-logo-generator
 ```
 
-The browser tests are available at `/tests?target=wiblio-logo` on a local
+The browser tests are available at `/tests?target=wiblio-logo-generator` on a local
 development server. They cover the workshop route, presets, name fitting and
 validation, selected output, preset-only icons, explicit logo/icon color modes,
 admin-only workspace visibility, independent drafts, per-tile preset exports,
@@ -116,8 +116,8 @@ available when regenerating the outlines:
 
 ```sh
 python3 -m pip install 'fonttools[woff]'
-python3 plugins/wiblio-logo/scripts/build-glyphs.py
-bin/lint --fix plugins/wiblio-logo/assets/javascripts/discourse/lib/brand-glyphs.js
+python3 plugins/wiblio-logo-generator/scripts/build-glyphs.py
+bin/lint --fix plugins/wiblio-logo-generator/assets/javascripts/discourse/lib/brand-glyphs.js
 ```
 
 All SVGs are assembled through namespace-aware DOM APIs. Input is used as text
