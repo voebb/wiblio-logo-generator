@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "rqrcode"
+
 module WiblioLogo
   class GeneratorController < ::ApplicationController
     requires_plugin PLUGIN_NAME
