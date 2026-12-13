@@ -1,4 +1,4 @@
-import { visit } from "@ember/test-helpers";
+import { click, visit } from "@ember/test-helpers";
 import { test } from "qunit";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
 import { i18n } from "discourse-i18n";
@@ -62,5 +62,107 @@ acceptance("Wiblio logo workshop", function (needs) {
     assert
       .dom('[data-kind="wiblio"]')
       .doesNotExist("regular users only see community logos");
+  });
+});
+
+acceptance("Wiblio community invitation", function (needs) {
+  needs.user();
+  let activeInvitation;
+  const link = "https://example.org/wiblio-logo/join/community-token";
+  needs.hooks.beforeEach(() => {
+    activeInvitation = false;
+  });
+  needs.pretender((server, helper) => {
+    server.get("/wiblio-logo/data.json", (request) => {
+      const authorized = request.queryParams.community_id === "21";
+      return helper.response({
+        can_use_wiblio_logo: false,
+        palettes: {
+          light: {
+            primary: "#000000",
+            secondary: "#ffffff",
+            tertiary: "#3cd6db",
+            quaternary: "#e69bae",
+            highlight: "#efcf71",
+          },
+          dark: { primary: "#f2f2f2", secondary: "#2c2c2c" },
+        },
+        community: {
+          id: authorized ? 21 : 22,
+          name: authorized ? "Lesekreis" : "Nachbarschaft",
+          can_generate_qr: authorized,
+          can_create_invitation: authorized,
+        },
+        ...(authorized && activeInvitation
+          ? {
+              invite_url: link,
+              qr_modules: [
+                [true, false],
+                [false, true],
+              ],
+            }
+          : {}),
+      });
+    });
+    server.post("/wiblio-logo/communities/21/invitation.json", () => {
+      activeInvitation = true;
+      return helper.response(201, { invite_url: link });
+    });
+    server.delete("/wiblio-logo/communities/21/invitation.json", () => {
+      activeInvitation = false;
+      return helper.response(204);
+    });
+  });
+
+  test("creates and revokes an invitation and refreshes the community context", async function (assert) {
+    await visit("/wiblio-logo?community_id=21");
+    assert
+      .dom('[name="subtitle"]')
+      .hasValue("Lesekreis", "the query parameter loads the registered name");
+    assert
+      .dom('[name="subtitle"]')
+      .hasAttribute("readonly", "", "the name is fixed");
+    assert
+      .dom('.wiblio-logo-generator__variant[data-output="print"]')
+      .doesNotExist("no invitation has been created yet");
+    await click(".wiblio-logo-generator__prepare-invitation");
+    assert
+      .dom(".wiblio-logo-generator__preview")
+      .hasAttribute(
+        "data-output",
+        "print",
+        "creation refreshes the QR print output"
+      );
+    assert
+      .dom(`.wiblio-logo-generator__invitation a[href="${link}"]`)
+      .exists("the actual permanent link is shown");
+    assert
+      .dom(".wiblio-logo-generator__demo")
+      .doesNotExist("real invitations carry no demo warning");
+    await click(".wiblio-logo-generator__revoke-invitation");
+    await click(".dialog-footer .btn-primary");
+    assert
+      .dom('.wiblio-logo-generator__variant[data-output="print"]')
+      .doesNotExist("revocation hides the QR output");
+    assert
+      .dom(".wiblio-logo-generator__preview")
+      .hasAttribute(
+        "data-output",
+        "logo",
+        "a revoked invitation falls back to the logo"
+      );
+    await visit("/wiblio-logo?community_id=22");
+    assert
+      .dom('[name="subtitle"]')
+      .hasValue(
+        "Nachbarschaft",
+        "changing community reloads the registered name"
+      );
+    assert
+      .dom(".wiblio-logo-generator__prepare-invitation")
+      .doesNotExist("ordinary members cannot create invitations");
+    assert
+      .dom('.wiblio-logo-generator__variant[data-output="print"]')
+      .doesNotExist("another community cannot reuse the prior QR");
   });
 });

@@ -6,6 +6,8 @@ import { action } from "@ember/object";
 import { service } from "@ember/service";
 import { trustHTML } from "@ember/template";
 import Form from "discourse/components/form";
+import { ajax } from "discourse/lib/ajax";
+import { popupAjaxError } from "discourse/lib/ajax-error";
 import DButton from "discourse/ui-kit/d-button";
 import { i18n } from "discourse-i18n";
 import WiblioLogoPresetCard from "discourse/plugins/wiblio-logo-generator/discourse/components/wiblio-logo-preset-card";
@@ -29,6 +31,8 @@ const INITIAL_DATA = {
 
 export default class WiblioLogoGenerator extends Component {
   @service currentUser;
+  @service dialog;
+  @service router;
 
   @tracked kind = "community";
   @tracked communityData = { ...INITIAL_DATA };
@@ -37,6 +41,7 @@ export default class WiblioLogoGenerator extends Component {
   @tracked communityOutput = "logo";
   @tracked exporting = false;
   @tracked exportError;
+  @tracked managingInvitation = false;
 
   get canUseWiblio() {
     return Boolean(
@@ -65,15 +70,47 @@ export default class WiblioLogoGenerator extends Component {
   }
 
   get data() {
-    return { ...this.communityData, preset: "community" };
+    return {
+      ...this.communityData,
+      preset: "community",
+      subtitle: this.args.model.community?.name ?? this.communityData.subtitle,
+    };
+  }
+
+  get nameLocked() {
+    return Boolean(this.args.model.community);
+  }
+
+  get canGenerateQr() {
+    return (
+      !this.args.model.community || this.args.model.community.can_generate_qr
+    );
+  }
+
+  get isDemo() {
+    return !this.args.model.community;
+  }
+
+  get needsInvitation() {
+    return !this.isDemo && this.canGenerateQr && !this.args.model.qr_modules;
+  }
+
+  get invitationButtonLabel() {
+    return this.args.model.invite_url
+      ? "wiblio_logo.renew_invitation"
+      : "wiblio_logo.create_invitation";
   }
 
   get output() {
-    return this.communityOutput;
+    return this.outputs.includes(this.communityOutput)
+      ? this.communityOutput
+      : "logo";
   }
 
   get outputs() {
-    return ["logo", "print"];
+    return this.canGenerateQr && this.args.model.qr_modules
+      ? ["logo", "print"]
+      : ["logo"];
   }
 
   get options() {
@@ -82,7 +119,7 @@ export default class WiblioLogoGenerator extends Component {
       subtitle: this.data.subtitle || "",
       mode: this.isPrint ? "light" : this.data.mode,
       output: this.output,
-      demoLabel: i18n("wiblio_logo.demo_footer"),
+      demoLabel: this.isDemo ? i18n("wiblio_logo.demo_footer") : "",
     };
   }
 
@@ -167,7 +204,10 @@ export default class WiblioLogoGenerator extends Component {
 
   @action
   updateCommunity(name, value, draft) {
-    this.communityData = { ...draft };
+    this.communityData = {
+      ...draft,
+      subtitle: this.args.model.community?.name ?? draft.subtitle,
+    };
     this.exportError = undefined;
   }
 
@@ -205,7 +245,7 @@ export default class WiblioLogoGenerator extends Component {
     try {
       const options = this.options;
       const rendered = renderLogo(options, this.args.model);
-      const prefix = this.isPrint ? "wiblio-demo" : "wiblio";
+      const prefix = this.isPrint && this.isDemo ? "wiblio-demo" : "wiblio";
       let blob;
       if (format === "svg") {
         blob = new Blob([rendered.source], {
@@ -219,6 +259,44 @@ export default class WiblioLogoGenerator extends Component {
       this.exportError = i18n("wiblio_logo.export_error");
     } finally {
       this.exporting = false;
+    }
+  }
+
+  @action
+  async prepareInvitation() {
+    await this.#updateInvitation("POST");
+    if (this.args.model.qr_modules) {
+      this.communityOutput = "print";
+    }
+  }
+
+  @action
+  revokeInvitation() {
+    this.dialog.yesNoConfirm({
+      message: i18n("wiblio_logo.revoke_invitation_confirm"),
+      didConfirm: () => this.#updateInvitation("DELETE"),
+    });
+  }
+
+  async #updateInvitation(type) {
+    if (
+      !this.canGenerateQr ||
+      !this.args.model.community ||
+      this.managingInvitation
+    ) {
+      return;
+    }
+    this.managingInvitation = true;
+    try {
+      await ajax(
+        `/wiblio-logo/communities/${this.args.model.community.id}/invitation.json`,
+        { type }
+      );
+      await this.router.refresh();
+    } catch (error) {
+      popupAjaxError(error);
+    } finally {
+      this.managingInvitation = false;
     }
   }
 
@@ -280,7 +358,7 @@ export default class WiblioLogoGenerator extends Component {
           <div class="wiblio-logo-generator__controls">
             <h2>{{i18n "wiblio_logo.customize"}}</h2>
             <Form
-              @data={{this.communityData}}
+              @data={{this.data}}
               @onSet={{this.updateCommunity}}
               @onDirtyCheck={{false}}
               @validateOn="change"
@@ -293,7 +371,11 @@ export default class WiblioLogoGenerator extends Component {
                 @type="input"
                 as |field|
               >
-                <field.Control maxlength="200" autocomplete="off" />
+                <field.Control
+                  autocomplete="off"
+                  maxlength="200"
+                  readonly={{this.nameLocked}}
+                />
               </form.Field>
               {{#unless this.isPrint}}
                 <form.Field
@@ -386,6 +468,21 @@ export default class WiblioLogoGenerator extends Component {
           </div>
 
           <div class="wiblio-logo-generator__result">
+            {{#if this.needsInvitation}}
+              <div class="wiblio-logo-generator__invitation">
+                <p>{{i18n "wiblio_logo.invitation_needed"}}</p>
+                {{#if @model.community.can_create_invitation}}
+                  <DButton
+                    class="btn-primary wiblio-logo-generator__prepare-invitation"
+                    @action={{this.prepareInvitation}}
+                    @disabled={{this.managingInvitation}}
+                    @label={{this.invitationButtonLabel}}
+                  />
+                {{else}}
+                  <p>{{i18n "wiblio_logo.invitation_not_allowed"}}</p>
+                {{/if}}
+              </div>
+            {{/if}}
             <div
               class="wiblio-logo-generator__variants"
               role="group"
@@ -428,15 +525,34 @@ export default class WiblioLogoGenerator extends Component {
             {{/if}}
 
             {{#if this.isPrint}}
-              <p class="wiblio-logo-generator__demo">{{i18n
-                  "wiblio_logo.demo_notice"
-                  url=@model.demo_url
-                }}</p>
+              {{#if this.isDemo}}
+                <p class="wiblio-logo-generator__demo">{{i18n
+                    "wiblio_logo.demo_notice"
+                    url=@model.demo_url
+                  }}</p>
+              {{else}}
+                <div class="wiblio-logo-generator__invitation">
+                  <p>
+                    <DButton
+                      @display="link"
+                      @href={{@model.invite_url}}
+                      @translatedLabel={{@model.invite_url}}
+                    />
+                  </p>
+                  <p>{{i18n "wiblio_logo.invitation_lifetime"}}</p>
+                  <DButton
+                    class="btn-default wiblio-logo-generator__revoke-invitation"
+                    @action={{this.revokeInvitation}}
+                    @disabled={{this.managingInvitation}}
+                    @label="wiblio_logo.revoke_invitation"
+                  />
+                </div>
+              {{/if}}
             {{/if}}
 
             <Form
               class="wiblio-logo-generator__downloads"
-              @data={{this.communityData}}
+              @data={{this.data}}
               @onSet={{this.updateCommunity}}
               @onDirtyCheck={{false}}
               as |form|

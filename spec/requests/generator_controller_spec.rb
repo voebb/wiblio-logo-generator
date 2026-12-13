@@ -54,5 +54,103 @@ RSpec.describe WiblioLogo::GeneratorController do
       expect(response.parsed_body["palettes"]["light"]["tertiary"]).to eq("#12abcd")
       expect(response.parsed_body["palettes"]["dark"]["primary"]).to eq("#dedede")
     end
+
+    context "with a community" do
+      fab!(:community_group, :group)
+      fab!(:community_category) { Fabricate(:category, name: "Lesekreis") }
+      fab!(:community) do
+        ZlbCommunity::CategoryCommunityGroup.create!(
+          group: community_group,
+          category: community_category,
+        )
+      end
+
+      before { SiteSetting.zlb_community_enabled = true }
+
+      it "returns the canonical community name to a member without QR privileges" do
+        community_group.add(user)
+        sign_in(user)
+
+        expect do
+          get "/wiblio-logo/data.json",
+              params: {
+                community_id: community_category.id,
+                name: "Forged",
+              }
+        end.not_to change(Invite, :count)
+
+        expect(response.status).to eq(200)
+        expect(response.parsed_body.fetch("community")).to eq(
+          "id" => community_category.id,
+          "name" => community_category.name,
+          "can_generate_qr" => false,
+          "can_create_invitation" => false,
+        )
+        expect(response.parsed_body).not_to have_key("qr_modules")
+        expect(response.parsed_body).not_to have_key("demo_url")
+      end
+
+      it "allows the community owner to generate QR codes" do
+        community_group.add_owner(user)
+        sign_in(user)
+        get "/wiblio-logo/data.json", params: { community_id: community_category.id }
+        expect(response.status).to eq(200)
+        expect(response.parsed_body.dig("community", "can_generate_qr")).to eq(true)
+      end
+
+      it "allows the community category moderator to generate QR codes" do
+        SiteSetting.enable_category_group_moderation = true
+        moderators = Fabricate(:group)
+        moderators.add(user)
+        CategoryModerationGroup.create!(category: community_category, group: moderators)
+        sign_in(user)
+        get "/wiblio-logo/data.json", params: { community_id: community_category.id }
+        expect(response.status).to eq(200)
+        expect(response.parsed_body.dig("community", "can_generate_qr")).to eq(true)
+      end
+
+      it "allows a TL4 member to generate QR codes" do
+        user.update!(trust_level: TrustLevel[4])
+        community_group.add(user)
+        sign_in(user)
+        get "/wiblio-logo/data.json", params: { community_id: community_category.id }
+        expect(response.status).to eq(200)
+        expect(response.parsed_body.dig("community", "can_generate_qr")).to eq(true)
+      end
+
+      it "refuses access to a TL4 user outside this community" do
+        user.update!(trust_level: TrustLevel[4])
+        sign_in(user)
+        get "/wiblio-logo/data.json", params: { community_id: community_category.id }
+        expect(response.status).to eq(403)
+      end
+
+      it "keeps global moderator status separate from community QR privileges" do
+        moderator = Fabricate(:moderator, trust_level: TrustLevel[1])
+        community_group.add(moderator)
+        sign_in(moderator)
+        get "/wiblio-logo/data.json", params: { community_id: community_category.id }
+        expect(response.status).to eq(200)
+        expect(response.parsed_body.dig("community", "can_generate_qr")).to eq(false)
+      end
+
+      it "checks category visibility even for a community member" do
+        community_group.add(user)
+        private_group = Fabricate(:group)
+        community_category.set_permissions(private_group => :full)
+        community_category.custom_fields[ZlbCommunity::COMMUNITY_GROUP_ID] = community_group.id
+        community_category.save!
+        sign_in(user)
+        get "/wiblio-logo/data.json", params: { community_id: community_category.id }
+        expect(response.status).to eq(403)
+      end
+
+      it "refuses categories that are not registered communities" do
+        other_category = Fabricate(:category)
+        sign_in(user)
+        get "/wiblio-logo/data.json", params: { community_id: other_category.id }
+        expect(response.status).to eq(404)
+      end
+    end
   end
 end

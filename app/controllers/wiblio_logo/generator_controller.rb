@@ -7,6 +7,7 @@ module WiblioLogo
     requires_plugin PLUGIN_NAME
     requires_login
     skip_before_action :check_xhr, only: :index
+    before_action :fetch_community
 
     FALLBACK_PALETTES = {
       light: {
@@ -26,17 +27,41 @@ module WiblioLogo
       respond_to do |format|
         format.html { render "default/empty" }
         format.json do
-          render json: {
-                   can_use_wiblio_logo: guardian.is_admin?,
-                   palettes: palettes,
-                   qr_modules: RQRCode::QRCode.new("https://example.org/wiblio-demo").modules,
-                   demo_url: "https://example.org/wiblio-demo",
-                 }
+          data = { can_use_wiblio_logo: guardian.is_admin?, palettes: palettes }
+          if @community
+            data[:community] = serialize_data(@community, CommunitySerializer, root: false)
+            if guardian.can_generate_wiblio_community_qr?(@community)
+              invitation = CommunityInvitation.find_by(group: @community.group)
+              if invitation
+                data[:invite_url] = invitation.link
+                data[:invite_expires_at] = invitation.invite&.expires_at
+                data[:qr_modules] = RQRCode::QRCode.new(
+                  invitation.link,
+                ).modules if invitation.target_available?
+              end
+            end
+          else
+            data[:demo_url] = "https://example.org/wiblio-demo"
+            data[:qr_modules] = RQRCode::QRCode.new(data[:demo_url]).modules
+          end
+          render json: data
         end
       end
     end
 
     private
+
+    def fetch_community
+      return unless params.key?(:community_id)
+      raise Discourse::NotFound unless Discourse.plugins_by_name["wiblio"]&.enabled?
+
+      @community =
+        ZlbCommunity::CategoryCommunityGroup.includes(:category, :group).find_by(
+          category_id: params[:community_id],
+        )
+      raise Discourse::NotFound unless @community
+      guardian.ensure_can_use_wiblio_community_logo!(@community)
+    end
 
     def palettes
       schemes =

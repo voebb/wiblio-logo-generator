@@ -64,6 +64,42 @@ module("Integration | Component | WiblioLogoGenerator", function (hooks) {
       .isEnabled("the community logo can be exported");
   });
 
+  test("community context fixes the name and keeps QR controls hidden from ordinary members", async function (assert) {
+    this.model.community = {
+      id: 21,
+      name: "Lesekreis",
+      can_generate_qr: false,
+    };
+    delete this.model.qr_modules;
+    delete this.model.demo_url;
+    await render(
+      <template><WiblioLogoGenerator @model={{this.model}} /></template>
+    );
+
+    assert
+      .dom('[name="subtitle"]')
+      .hasValue("Lesekreis", "the server supplies the community name");
+    assert
+      .dom('[name="subtitle"]')
+      .hasAttribute("readonly", "", "members cannot edit the community name");
+    assert
+      .dom('.wiblio-logo-generator__variant[data-output="print"]')
+      .doesNotExist("ordinary members do not see QR output");
+    await formKit().field("mode").select("dark");
+    await formKit(".wiblio-logo-generator__downloads")
+      .field("format")
+      .select("svg");
+    assert
+      .dom('[name="subtitle"]')
+      .hasValue("Lesekreis", "other controls preserve the fixed name");
+    assert
+      .dom(".wiblio-logo-generator__artwork")
+      .hasAttribute("src", /Lesekreis/, "the artwork uses the community name");
+    assert
+      .dom(".wiblio-logo-generator__demo")
+      .doesNotExist("community artwork has no demo notice");
+  });
+
   test("community names are required for both outputs and reject whitespace", async function (assert) {
     await render(
       <template><WiblioLogoGenerator @model={{this.model}} /></template>

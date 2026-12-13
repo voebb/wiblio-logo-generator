@@ -190,6 +190,10 @@
     color: var(--danger);
   }
 
+  &__invitation {
+    overflow-wrap: anywhere;
+  }
+
   &__demo {
     padding: var(--space-3);
     border-inline-start: 3px solid var(--highlight);
