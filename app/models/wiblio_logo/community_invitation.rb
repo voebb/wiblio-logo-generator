@@ -91,3 +91,34 @@ module WiblioLogo
     end
   end
 end
+
+# == Schema Information
+#
+# Table name: wiblio_logo_community_invitations
+#
+#  id              :bigint           not null, primary key
+#  enabled         :boolean          default(TRUE), not null
+#  encrypted_token :text             not null
+#  token_digest    :string           not null
+#  created_at      :datetime         not null
+#  updated_at      :datetime         not null
+#  created_by_id   :integer
+#  group_id        :integer          not null
+#  invite_id       :integer
+#  updated_by_id   :integer
+#
+# Indexes
+#
+#  index_wiblio_logo_community_invitations_on_created_by_id  (created_by_id)
+#  index_wiblio_logo_community_invitations_on_group_id       (group_id) UNIQUE
+#  index_wiblio_logo_community_invitations_on_invite_id      (invite_id)
+#  index_wiblio_logo_community_invitations_on_token_digest   (token_digest) UNIQUE
+#  index_wiblio_logo_community_invitations_on_updated_by_id  (updated_by_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (created_by_id => users.id) ON DELETE => nullify
+#  fk_rails_...  (group_id => groups.id) ON DELETE => cascade
+#  fk_rails_...  (invite_id => invites.id) ON DELETE => nullify
+#  fk_rails_...  (updated_by_id => users.id) ON DELETE => nullify
+#
