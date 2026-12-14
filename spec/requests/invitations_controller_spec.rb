@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-RSpec.describe WiblioLogo::InvitationsController do
+RSpec.describe WiblioLogo::InvitationsController, if: defined?(ZlbCommunity) do
   fab!(:user)
   fab!(:admin)
   fab!(:community_group, :group)

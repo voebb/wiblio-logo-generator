@@ -1,5 +1,5 @@
 {
   "tests": {
-    "requiredPlugins": ["git@github.com:voebb/wiblio.git"]
+    "requiredPlugins": []
   }
 }

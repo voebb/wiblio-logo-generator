@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - "push/team-*"
       - "integration/*"
       - "d-compat/*"
   pull_request:

@@ -63,7 +63,26 @@ RSpec.describe WiblioLogo::GeneratorController do
       expect(response.parsed_body["palettes"]["dark"]["primary"]).to eq("#dedede")
     end
 
-    context "with a community" do
+    context "without the community plugin", unless: defined?(ZlbCommunity) do
+      it "keeps the community editor unavailable for ordinary categories" do
+        sign_in(user)
+        get "/wiblio-logo/data.json", params: { community_id: Fabricate(:category).id }
+
+        expect(response.status).to eq(404)
+      end
+
+      it "does not create or revoke invitations for ordinary categories" do
+        sign_in(Fabricate(:admin))
+        path = "/wiblio-logo/communities/#{Fabricate(:category).id}/invitation.json"
+
+        expect { post path }.not_to change(Invite, :count)
+        expect(response.status).to eq(404)
+        delete path
+        expect(response.status).to eq(404)
+      end
+    end
+
+    context "with a community", if: defined?(ZlbCommunity) do
       fab!(:community_group, :group)
       fab!(:community_category) { Fabricate(:category, name: "Lesekreis") }
       fab!(:community) do

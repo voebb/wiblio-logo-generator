@@ -121,7 +121,14 @@ LOAD_PLUGINS=1 bin/rspec plugins/wiblio-logo-generator/spec
 bin/lint --fix plugins/wiblio-logo-generator
 ```
 
-Run the test database migrations before the request specs.
+Run the test database migrations before the request specs. Public CI runs
+the standalone workshop, including the checks that community routes stay
+unavailable. It does not need credentials for a private repository.
+
+For the full integration suite, install the matching Wiblio plugin in
+`plugins/wiblio`, run the test migrations again, then run the same command.
+This exercises community membership, moderator permissions and QR invitations.
+Run this suite together with the Wiblio specs before deploying community changes.
 
 The browser tests are available at `/tests?target=wiblio-logo-generator` on a local
 development server. They cover community query parameters, fixed names, invitation creation/revocation,

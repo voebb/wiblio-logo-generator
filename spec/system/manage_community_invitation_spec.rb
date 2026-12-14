@@ -1,6 +1,18 @@
 # frozen_string_literal: true
 
-RSpec.describe "Community QR invitations" do
+RSpec.describe "Standalone logo workshop", unless: defined?(ZlbCommunity) do
+  it "opens the presets and the free-text editor without the community plugin" do
+    sign_in(Fabricate(:user))
+    visit "/latest"
+    workshop = PageObjects::Pages::WiblioLogo.new
+    workshop.open_from_sidebar
+    expect(workshop).to have_complete_sets
+    workshop.show_free_entry
+    expect(workshop).to have_free_name
+  end
+end
+
+RSpec.describe "Community QR invitations", if: defined?(ZlbCommunity) do
   fab!(:user)
   fab!(:category)
   fab!(:group)
@@ -38,9 +50,11 @@ RSpec.describe "Community QR invitations" do
     expect(workshop).to have_no_global_controls
     picker = PageObjects::Components::DIconGridPicker.new
     picker.expand.select_icon("star")
+    expect(picker).to have_clear_button
     expect(picker).to have_selected_icon("star")
     expect(workshop).to have_embedded_star
     picker.clear
+    expect(picker).to have_no_clear_button
     expect(picker).to have_no_selected_icon
   end
 
