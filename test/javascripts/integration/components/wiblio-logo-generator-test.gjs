@@ -1,7 +1,12 @@
 import { click, render, waitUntil } from "@ember/test-helpers";
 import { module, test } from "qunit";
 import sinon from "sinon";
+import {
+  addExtraSpriteSymbols,
+  clearExtraSpriteSymbols,
+} from "discourse/lib/svg-sprite-loader";
 import { setupRenderingTest } from "discourse/tests/helpers/component-test";
+import pretender, { response } from "discourse/tests/helpers/create-pretender";
 import formKit from "discourse/tests/helpers/form-kit-helper";
 import { i18n } from "discourse-i18n";
 import WiblioLogoGenerator from "discourse/plugins/wiblio-logo-generator/discourse/components/wiblio-logo-generator";
@@ -10,6 +15,22 @@ module("Integration | Component | WiblioLogoGenerator", function (hooks) {
   setupRenderingTest(hooks);
 
   hooks.beforeEach(function () {
+    addExtraSpriteSymbols([
+      {
+        id: "logo-test",
+        symbol:
+          '<symbol id="logo-test" viewBox="0 0 24 48"><path d="M1 1L12 40L23 1Z"/></symbol>',
+      },
+    ]);
+    pretender.get("/svg-sprite/picker-search", (request) =>
+      response(200, {
+        icons:
+          request.queryParams.only_available === "true"
+            ? [{ id: "logo-test" }]
+            : [],
+        has_more: false,
+      })
+    );
     this.model = {
       can_use_wiblio_logo: false,
       palettes: {
@@ -30,12 +51,14 @@ module("Integration | Component | WiblioLogoGenerator", function (hooks) {
     };
   });
 
+  hooks.afterEach(clearExtraSpriteSymbols);
+
   test("community users can configure a logo without seeing Wiblio presets", async function (assert) {
     await render(
       <template><WiblioLogoGenerator @model={{this.model}} /></template>
     );
     assert
-      .dom('[data-kind="community"]')
+      .dom(".wiblio-logo-generator__controls")
       .exists("the community workspace is available");
     assert
       .dom('[data-kind="wiblio"]')
@@ -55,13 +78,104 @@ module("Integration | Component | WiblioLogoGenerator", function (hooks) {
       .dom(".wiblio-logo-generator__downloads button")
       .isDisabled("invalid artwork cannot be downloaded");
     await formKit().field("subtitle").fillIn("Bücherfreunde");
-    await formKit().field("icon").select("book");
+    assert
+      .dom('[name="subtitle"]')
+      .isFocused("editing the name keeps keyboard focus");
+    await formKit().field("icon").select("logo-test");
     assert
       .dom(".wiblio-logo-generator__error")
       .doesNotExist("a valid name clears the error");
     assert
       .dom(".wiblio-logo-generator__downloads button")
       .isEnabled("the community logo can be exported");
+  });
+
+  test("community context fixes the name and keeps QR controls hidden from ordinary members", async function (assert) {
+    this.model.community = {
+      id: 21,
+      name: "Lesekreis",
+      can_generate_qr: false,
+    };
+    delete this.model.qr_modules;
+    delete this.model.demo_url;
+    await render(
+      <template><WiblioLogoGenerator @model={{this.model}} /></template>
+    );
+
+    assert
+      .dom('[name="subtitle"]')
+      .doesNotExist("registered names have no field");
+    assert
+      .dom(
+        ".wiblio-logo-generator__variant, .wiblio-logo-generator__invitation"
+      )
+      .doesNotExist(
+        "members see one logo without a redundant selector or invitation controls"
+      );
+    await formKit().field("mode").select("dark");
+    await formKit(".wiblio-logo-generator__downloads")
+      .field("format")
+      .select("svg");
+    assert.dom('[name="subtitle"]').doesNotExist();
+    assert
+      .dom(".wiblio-logo-generator__artwork")
+      .hasAttribute("src", /Lesekreis/, "the artwork uses the community name");
+    assert
+      .dom(".wiblio-logo-generator__demo")
+      .doesNotExist("community artwork has no demo notice");
+  });
+
+  test("shows only the current format's size and restores the logo width", async function (assert) {
+    await render(
+      <template><WiblioLogoGenerator @model={{this.model}} /></template>
+    );
+    const downloads = () => formKit(".wiblio-logo-generator__downloads");
+    await downloads().field("pngWidth").select("512");
+    assert
+      .dom(".wiblio-logo-generator__download")
+      .hasText(i18n("wiblio_logo.download"));
+    assert.dom(".wiblio-logo-generator__export-hint").includesText("512 × 261");
+    await downloads().field("format").select("svg");
+    assert.dom('[name="pngWidth"]').doesNotExist();
+    assert
+      .dom(".wiblio-logo-generator__export-hint")
+      .hasText(i18n("wiblio_logo.svg_hint"));
+    await click('.wiblio-logo-generator__variant[data-output="print"]');
+    assert.dom(".wiblio-logo-generator__export-hint").includesText("210 × 297");
+    await downloads().field("format").select("png");
+    assert.dom('[name="pngWidth"]').doesNotExist();
+    assert
+      .dom(".wiblio-logo-generator__export-hint")
+      .includesText("2480 × 3508");
+    await click('.wiblio-logo-generator__variant[data-output="logo"]');
+    assert.dom('[name="pngWidth"]').hasValue("512");
+  });
+
+  test("pictogram options change the live artwork and short palette colors work", async function (assert) {
+    this.model.palettes.dark.secondary = "#123";
+    await render(
+      <template><WiblioLogoGenerator @model={{this.model}} /></template>
+    );
+    assert.dom(".d-icon-grid-picker-trigger").exists();
+    assert.dom('input[type="file"], .emoji-picker').doesNotExist();
+    assert
+      .dom(".wiblio-logo-generator__artwork")
+      .hasAttribute("src", /-10%20392%20200/);
+    await formKit().field("icon").select("logo-test");
+    assert
+      .dom(".wiblio-logo-generator__artwork")
+      .hasAttribute("src", /-10%20508%20200/);
+    assert
+      .dom(".wiblio-logo-generator__artwork")
+      .hasAttribute("src", /M1%201L12%2040L23%201Z/);
+    await click(".d-icon-grid-picker__clear");
+    assert
+      .dom(".wiblio-logo-generator__artwork")
+      .hasAttribute("src", /-10%20392%20200/);
+    await formKit().field("mode").select("dark");
+    assert
+      .dom(".wiblio-logo-generator__preview")
+      .hasStyle({ "background-color": "rgb(17, 34, 51)" });
   });
 
   test("community names are required for both outputs and reject whitespace", async function (assert) {
@@ -105,23 +219,8 @@ module("Integration | Component | WiblioLogoGenerator", function (hooks) {
     await render(
       <template><WiblioLogoGenerator @model={{this.model}} /></template>
     );
-    assert.deepEqual(
-      formKit().field("mode").options(),
-      ["light", "dark"],
-      "logos have explicit color modes"
-    );
-    assert
-      .dom('[name="mode"] option[value="light"]')
-      .hasText(
-        i18n("wiblio_logo.modes.light"),
-        "the original palette is labeled Default"
-      );
-    assert
-      .dom('[name="mode"] option[value="dark"]')
-      .hasText(
-        i18n("wiblio_logo.modes.dark"),
-        "the alternative palette is labeled Inverted"
-      );
+    assert.dom('input[name="mode"][value="light"]').isChecked();
+    assert.dom('input[name="mode"][value="dark"]').isNotChecked();
     await formKit().field("mode").select("dark");
     await formKit().field("subtitle").fillIn("Meine Community");
     await click('.wiblio-logo-generator__variant[data-output="print"]');
@@ -129,11 +228,13 @@ module("Integration | Component | WiblioLogoGenerator", function (hooks) {
     assert
       .dom('[name="printWidth"]')
       .doesNotExist("A4 has no variable print width");
-    assert.deepEqual(
-      formKit().field("background").options(),
-      ["tertiary", "quaternary", "highlight", "transparent"],
-      "transparent is available without a duplicate white option"
-    );
+    assert.dom('input[name="background"]').exists({ count: 4 });
+    assert.dom('input[name="background"][value="tertiary"]').isChecked();
+    for (const value of ["quaternary", "highlight", "transparent"]) {
+      assert
+        .dom('input[name="background"][value="' + value + '"]')
+        .isNotChecked();
+    }
     await formKit().field("background").select("transparent");
     assert
       .dom(".wiblio-logo-generator__preview")
@@ -143,9 +244,120 @@ module("Integration | Component | WiblioLogoGenerator", function (hooks) {
       .includesText(this.model.demo_url, "the QR destination is explicit");
     assert.form().field("subtitle").hasValue("Meine Community");
     await click('.wiblio-logo-generator__variant[data-output="logo"]');
-    assert.form().field("mode").hasValue("dark");
+    assert.dom('input[name="mode"][value="dark"]').isChecked();
     await click('.wiblio-logo-generator__variant[data-output="print"]');
-    assert.form().field("background").hasValue("transparent");
+    assert.dom('input[name="background"][value="transparent"]').isChecked();
+  });
+
+  test("even an admin sees only the registered community artwork when entering from members", async function (assert) {
+    this.currentUser.set("admin", true);
+    this.model.can_use_wiblio_logo = true;
+    this.model.community = { id: 21, name: "Lesekreis", can_generate_qr: true };
+    await render(
+      <template><WiblioLogoGenerator @model={{this.model}} /></template>
+    );
+    assert
+      .dom(
+        ".wiblio-logo-generator__kinds, [name=subtitle], .wiblio-logo-preset-card"
+      )
+      .doesNotExist();
+    await formKit().field("icon").select("logo-test");
+    assert
+      .dom(".wiblio-logo-generator__artwork")
+      .hasAttribute("src", /Lesekreis/);
+    assert
+      .dom(".wiblio-logo-generator__artwork")
+      .hasAttribute("src", /M1%201L12%2040L23%201Z/);
+    await click('.wiblio-logo-generator__variant[data-output="print"]');
+    assert.dom("[name=subtitle], .d-icon-grid-picker").doesNotExist();
+  });
+
+  test("a downloaded community SVG includes the chosen symbol without a sprite dependency", async function (assert) {
+    this.model.community = {
+      id: 21,
+      name: "Lesekreis",
+      can_generate_qr: false,
+    };
+    await render(
+      <template><WiblioLogoGenerator @model={{this.model}} /></template>
+    );
+    await formKit().field("icon").select("logo-test");
+    await formKit(".wiblio-logo-generator__downloads")
+      .field("format")
+      .select("svg");
+    const urls = sinon.spy(URL, "createObjectURL");
+    const download = sinon.stub(HTMLAnchorElement.prototype, "click");
+    try {
+      await click(".wiblio-logo-generator__download");
+      assert.true(download.calledOnce);
+      const svg = await urls.lastCall.args[0].text();
+      assert.true(svg.includes("Lesekreis"));
+      assert.true(svg.includes('viewBox="0 0 24 48"'));
+      assert.true(svg.includes("M1 1L12 40L23 1Z"));
+      assert.false(/<use|href=/.test(svg));
+      assert.deepEqual(this.model.community, {
+        id: 21,
+        name: "Lesekreis",
+        can_generate_qr: false,
+      });
+    } finally {
+      urls.restore();
+      download.restore();
+    }
+  });
+
+  test("each preset offers a self-contained ZIP independently of the selected asset", async function (assert) {
+    this.currentUser.set("admin", true);
+    this.model.can_use_wiblio_logo = true;
+    const createURL = sinon.spy(URL, "createObjectURL");
+    const anchor = sinon.stub(HTMLAnchorElement.prototype, "click");
+    try {
+      await render(
+        <template><WiblioLogoGenerator @model={{this.model}} /></template>
+      );
+      await click('[data-kind="wiblio"]');
+      assert.dom(".wiblio-logo-preset-card__bundle").exists({ count: 6 });
+      await click('[data-preset="office"] .wiblio-logo-preset-card__bundle');
+      await waitUntil(() => anchor.calledOnce);
+      assert.strictEqual(
+        anchor.firstCall.thisValue.download,
+        "wiblio-office.zip"
+      );
+      const blob = createURL.lastCall.args[0];
+      assert.strictEqual(blob.type, "application/zip");
+      const view = new DataView(await blob.arrayBuffer());
+      const end = view.byteLength - 22;
+      assert.strictEqual(view.getUint32(end, true), 0x06054b50);
+      assert.strictEqual(view.getUint16(end + 10, true), 8);
+      let offset = view.getUint32(end + 16, true);
+      const names = [];
+      for (let i = 0; i < 8; i++) {
+        assert.strictEqual(view.getUint32(offset, true), 0x02014b50);
+        const length = view.getUint16(offset + 28, true);
+        names.push(await blob.slice(offset + 46, offset + 46 + length).text());
+        offset +=
+          46 +
+          length +
+          view.getUint16(offset + 30, true) +
+          view.getUint16(offset + 32, true);
+      }
+      assert.deepEqual(
+        names.sort(),
+        ["icon", "logo"].flatMap((asset) =>
+          ["dark", "light"].flatMap((mode) =>
+            ["png", "svg"].map((ext) =>
+              ["wiblio-office", asset, mode + "." + ext].join("-")
+            )
+          )
+        )
+      );
+      assert
+        .dom('[data-preset="default"] [data-output="logo"]')
+        .hasAttribute("aria-pressed", "true");
+    } finally {
+      createURL.restore();
+      anchor.restore();
+    }
   });
 
   test("administrators see every preset as a tile with logo, icon, and export controls", async function (assert) {
@@ -350,8 +562,9 @@ module("Integration | Component | WiblioLogoGenerator", function (hooks) {
     await render(
       <template><WiblioLogoGenerator @model={{this.model}} /></template>
     );
+    await click('[data-kind="community"]');
     await formKit().field("subtitle").fillIn("Meine Community");
-    await formKit().field("icon").select("book");
+    await formKit().field("icon").select("logo-test");
     await formKit().field("mode").select("dark");
     await click('.wiblio-logo-generator__variant[data-output="print"]');
     await formKit().field("background").select("transparent");
@@ -365,15 +578,15 @@ module("Integration | Component | WiblioLogoGenerator", function (hooks) {
     await formKit('[data-preset="staging"] form').field("format").select("svg");
     await click('[data-kind="community"]');
     assert.form().field("subtitle").hasValue("Meine Community");
-    assert.form().field("background").hasValue("transparent");
+    assert.dom('input[name="background"][value="transparent"]').isChecked();
     assert.strictEqual(
       formKit(".wiblio-logo-generator__downloads").field("format").value(),
       "svg",
       "the community format survives workspace switches"
     );
     await click('.wiblio-logo-generator__variant[data-output="logo"]');
-    assert.form().field("icon").hasValue("book");
-    assert.form().field("mode").hasValue("dark");
+    assert.dom(".d-icon-grid-picker").hasAttribute("data-value", "logo-test");
+    assert.dom('input[name="mode"][value="dark"]').isChecked();
     await click('[data-kind="wiblio"]');
     assert.strictEqual(
       formKit('[data-preset="staging"] form').field("mode").value(),
@@ -394,18 +607,14 @@ module("Integration | Component | WiblioLogoGenerator", function (hooks) {
       );
   });
 
-  test("moderators stay in the community workspace even with a stale capability flag", async function (assert) {
-    this.currentUser.set("moderator", true);
+  test("a non-admin with the general sidebar can open all Wiblio presets", async function (assert) {
     this.model.can_use_wiblio_logo = true;
     await render(
       <template><WiblioLogoGenerator @model={{this.model}} /></template>
     );
-    assert
-      .dom('[data-kind="wiblio"]')
-      .doesNotExist("moderators do not see the administrator workspace");
-    assert
-      .dom('[name="preset"]')
-      .doesNotExist("moderators do not see Wiblio presets");
+    assert.dom(".wiblio-logo-preset-card__bundle").exists({ count: 6 });
+    await click('[data-kind="community"]');
+    assert.dom('input[name="subtitle"]').isEnabled();
   });
 
   test("the server capability is required even for an administrator", async function (assert) {
@@ -437,6 +646,7 @@ module("Integration | Component | WiblioLogoGenerator", function (hooks) {
       await render(
         <template><WiblioLogoGenerator @model={{this.model}} /></template>
       );
+      await click('[data-kind="community"]');
       await formKit().field("mode").select("dark");
       await formKit(".wiblio-logo-generator__downloads")
         .field("format")
@@ -475,6 +685,36 @@ module("Integration | Component | WiblioLogoGenerator", function (hooks) {
       );
     } finally {
       urlStub.restore();
+      anchorStub.restore();
+    }
+  });
+
+  test("registered community print files are exported without the demo prefix", async function (assert) {
+    this.model.community = {
+      id: 21,
+      name: "Lesekreis",
+      can_generate_qr: true,
+      can_create_invitation: true,
+    };
+    this.model.invite_url = "https://example.org/wiblio-logo/join/example";
+    delete this.model.demo_url;
+    const filenames = [];
+    const anchorStub = sinon
+      .stub(HTMLAnchorElement.prototype, "click")
+      .callsFake(function () {
+        filenames.push(this.download);
+      });
+    try {
+      await render(
+        <template><WiblioLogoGenerator @model={{this.model}} /></template>
+      );
+      await click('.wiblio-logo-generator__variant[data-output="print"]');
+      await formKit(".wiblio-logo-generator__downloads")
+        .field("format")
+        .select("svg");
+      await click(".wiblio-logo-generator__download");
+      assert.deepEqual(filenames, ["wiblio-print-light.svg"]);
+    } finally {
       anchorStub.restore();
     }
   });

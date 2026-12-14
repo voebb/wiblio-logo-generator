@@ -87,7 +87,7 @@ module("Unit | Lib | wiblio-logo-renderer", function () {
   });
 
   test("only the conference camera has an additional framing speech bubble", function (assert) {
-    for (const icon of ["camera", "book", "chat", "star"]) {
+    for (const icon of ["camera", "pen"]) {
       const rendered = renderLogo({ ...OPTIONS, icon }, MODEL);
       const svg = new DOMParser().parseFromString(
         rendered.source,
@@ -97,7 +97,7 @@ module("Unit | Lib | wiblio-logo-renderer", function () {
 
       assert.strictEqual(
         drawing.querySelectorAll("path").length,
-        icon === "camera" ? 3 : 1,
+        icon === "camera" ? 3 : 2,
         `${icon} has only its own intended shapes`
       );
     }
