@@ -37,7 +37,7 @@ module WiblioLogo
       invitation = CommunityInvitation.find_by(group: @community.group)
       raise Discourse::NotFound unless invitation
 
-      invitation.revoke!(actor: current_user)
+      invitation.revoke!(community: @community, actor: current_user)
       head :no_content
     end
 

@@ -24,6 +24,18 @@ RSpec.describe WiblioLogo::InvitationsController, if: defined?(ZlbCommunity) do
     CategoryModerationGroup.create!(category: target, group: moderators)
   end
 
+  def withdraw_moderation_on_lock
+    allow(DistributedMutex).to receive(:synchronize).and_call_original
+    allow(DistributedMutex).to receive(:synchronize).with(
+      "wiblio-logo-invitation-#{community_group.id}",
+    ).and_wrap_original do |original, *args, &block|
+      original.call(*args) do
+        category.moderating_groups.sole.remove(User.find(user.id))
+        block.call
+      end
+    end
+  end
+
   def redeem(invite)
     put "/invites/show/#{invite.invite_key}.json", params: { id: invite.invite_key }
   end
@@ -66,6 +78,15 @@ RSpec.describe WiblioLogo::InvitationsController, if: defined?(ZlbCommunity) do
       expect(response.headers["Cache-Control"]).to include("no-store")
       expect(response.parsed_body.fetch("qr_modules")).to eq(RQRCode::QRCode.new(link).modules)
       expect(response.parsed_body).not_to have_key("demo_url")
+    end
+
+    it "rechecks the actor after waiting for the group before creating an invitation" do
+      assign_moderation
+      sign_in(user)
+      withdraw_moderation_on_lock
+      expect { post path }.not_to change(Invite, :count)
+      expect(response.status).to eq(403)
+      expect(WiblioLogo::CommunityInvitation.where(group: community_group)).to be_empty
     end
 
     it "allows an administrator without membership to create an invitation" do
@@ -348,6 +369,17 @@ RSpec.describe WiblioLogo::InvitationsController, if: defined?(ZlbCommunity) do
   end
 
   describe "#destroy" do
+    it "keeps an active invitation if the actor loses moderation while waiting" do
+      assign_moderation
+      invitation = WiblioLogo::CommunityInvitation.prepare!(community:, actor: admin)
+      sign_in(user)
+      withdraw_moderation_on_lock
+      delete path
+      expect(response.status).to eq(403)
+      expect(invitation.reload).to be_enabled
+      expect(invitation).to be_target_available
+    end
+
     let!(:invitation) do
       WiblioLogo::CommunityInvitation.prepare!(community: community, actor: admin)
     end

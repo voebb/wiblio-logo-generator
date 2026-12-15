@@ -19,34 +19,50 @@ module WiblioLogo
       find_by(token_digest: Digest::SHA256.hexdigest(token))
     end
 
-    def self.prepare!(community:, actor:)
-      group = community.group
-      DistributedMutex.synchronize("wiblio-logo-invitation-#{group.id}") do
+    # Both mutations take the registration lock before the invitation lock,
+    # matching the callback that retires links on a community reassignment.
+    def self.with_locked_registration(community, group_id, actor)
+      DistributedMutex.synchronize("wiblio-logo-invitation-#{group_id}") do
         transaction do
-          registration =
-            ZlbCommunity::CategoryCommunityGroup.lock.find_by!(
-              category_id: community.category_id,
-              group_id: group.id,
-            )
-          raise Discourse::InvalidAccess unless Community.invitable?(registration)
-          invitation = find_or_initialize_by(group: group)
-          unless invitation.target_available?
-            invitation.invite&.invalidate!
-            invitation.invite =
-              Invite.generate(
-                Discourse.system_user,
-                group_ids: [group.id],
-                skip_email: true,
-                description: I18n.t("wiblio_logo.invitation_description"),
-                max_redemptions_allowed: SiteSetting.invite_link_max_redemptions_limit_users,
+          uncached do
+            registration =
+              ZlbCommunity::CategoryCommunityGroup.lock.find_by!(
+                category_id: community.category_id,
+                group_id: group_id,
               )
-            invitation.created_by ||= actor
-            invitation.updated_by = actor
-            invitation.enabled = true
-            invitation.save!
+            invitation = lock.find_or_initialize_by(group_id: group_id)
+            current = User.find_by(id: actor&.id, active: true)
+            raise Discourse::InvalidAccess unless current && !current.suspended?
+            yield registration, invitation, Guardian.new(current)
           end
-          invitation
         end
+      end
+    end
+
+    def self.prepare!(community:, actor:)
+      with_locked_registration(
+        community,
+        community.group_id,
+        actor,
+      ) do |registration, invitation, guardian|
+        guardian.ensure_can_create_wiblio_community_invitation!(registration)
+        group = registration.group
+        unless invitation.target_available?
+          invitation.invite&.invalidate!
+          invitation.invite =
+            Invite.generate(
+              Discourse.system_user,
+              group_ids: [group.id],
+              skip_email: true,
+              description: I18n.t("wiblio_logo.invitation_description"),
+              max_redemptions_allowed: SiteSetting.invite_link_max_redemptions_limit_users,
+            )
+          invitation.created_by ||= guardian.user
+          invitation.updated_by = guardian.user
+          invitation.enabled = true
+          invitation.save!
+        end
+        invitation
       end
     end
 
@@ -72,14 +88,19 @@ module WiblioLogo
         target.invited_by.guardian.can_edit_group?(group)
     end
 
-    def revoke!(actor:)
-      DistributedMutex.synchronize("wiblio-logo-invitation-#{group_id}") do
-        transaction do
-          reload
-          invite&.invalidate!
-          update!(enabled: false, updated_by: actor)
+    def revoke!(community:, actor:)
+      self
+        .class
+        .with_locked_registration(
+          community,
+          group_id,
+          actor,
+        ) do |registration, invitation, guardian|
+          raise Discourse::NotFound unless persisted? && invitation == self
+          guardian.ensure_can_generate_wiblio_community_qr!(registration)
+          invitation.invite&.invalidate!
+          invitation.update!(enabled: false, updated_by: guardian.user)
         end
-      end
     end
 
     private

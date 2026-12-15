@@ -28,6 +28,11 @@ A manager can still deactivate or export an existing invitation at the limit. Th
 withholds inactive links and QR matrices. Ordinary members never receive
 either one. Opening the generator without a community ID shows the demo.
 
+The server checks the current account and its category assignment again
+after waiting for the group and invitation locks. Losing moderation while
+a request waits prevents both issuing and revoking a link. The existing
+printed link remains bound to the original group.
+
 ## What happens to a printed link
 
 1. An authorized manager explicitly creates the invitation. Opening the page
