@@ -249,6 +249,18 @@ RSpec.describe WiblioLogo::InvitationsController, if: defined?(ZlbCommunity) do
       expect(response.status).to eq(404)
     end
 
+    it "retires the current group's invitation even if the mapping was loaded before a group change" do
+      stale = ZlbCommunity::CategoryCommunityGroup.find(community.id)
+      community.update!(group: Fabricate(:group))
+      current = WiblioLogo::CommunityInvitation.prepare!(community: community, actor: admin)
+      native = current.invite
+      replacement = Fabricate(:category)
+      stale.update!(category: replacement)
+      expect(community.reload.category_id).to eq(replacement.id)
+      expect(native.reload.redeemable?).to eq(false)
+      expect(WiblioLogo::CommunityInvitation.exists?(id: current.id)).to eq(false)
+    end
+
     it "retires printed links when a community group moves to a different category" do
       link = invitation.link
       native = invitation.invite

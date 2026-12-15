@@ -14,7 +14,12 @@ module WiblioLogo
 
     # A new community using this group must never inherit an old printed link.
     def retire_logo_invitation
-      invitation = CommunityInvitation.lock.find_by(group_id: group_id_in_database)
+      # Both callbacks run before the actual UPDATE/DELETE. Lock the persisted
+      # mapping first, keeping the pending changes on this instance intact.
+      current = self.class.lock.find_by(id: id)
+      return unless current
+
+      invitation = CommunityInvitation.lock.find_by(group_id: current.group_id)
       return unless invitation
 
       invitation.invite&.invalidate!
