@@ -1,4 +1,9 @@
 en:
+  admin_js:
+    admin:
+      site_settings:
+        categories:
+          wiblio_logo_generator: "Wiblio Logo Generator"
   js:
     wiblio_logo:
       title: "Logo generator"

@@ -6,6 +6,8 @@
 # authors: Wiblio
 # required_version: 2026.12.0-latest
 
+# Developed by enstef.
+
 register_asset "stylesheets/common/wiblio-logo.scss"
 
 module ::WiblioLogo
