@@ -1,7 +1,7 @@
 import { apiInitializer } from "discourse/lib/api";
 import { i18n } from "discourse-i18n";
 
-export default apiInitializer((api) => {
+const initializer = apiInitializer((api) => {
   const user = api.getCurrentUser();
   if (!user || user.default_community_category_id) {
     return;
@@ -35,3 +35,6 @@ export default apiInitializer((api) => {
     };
   });
 });
+
+// Discourse appends sidebar sections in initializer order.
+export default { ...initializer, name: "wiblio-logo-sidebar" };
