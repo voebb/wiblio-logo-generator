@@ -7,15 +7,19 @@ import Form from "discourse/components/form";
 import DButton from "discourse/ui-kit/d-button";
 import dConcatClass from "discourse/ui-kit/helpers/d-concat-class";
 import { i18n } from "discourse-i18n";
+import {
+  downloadPresetBundle,
+  presetFilename,
+  presetWidth,
+} from "discourse/plugins/wiblio-logo-generator/discourse/lib/logo-bundle";
 import { LOGO_PRESETS } from "discourse/plugins/wiblio-logo-generator/discourse/lib/logo-presets";
 import {
-  download,
-  pngBlob,
+  downloadLogo,
   renderLogo,
 } from "discourse/plugins/wiblio-logo-generator/discourse/lib/logo-renderer";
 
 export default class WiblioLogoPresetCard extends Component {
-  @tracked exporting = false;
+  @tracked exporting;
   @tracked error;
 
   get title() {
@@ -33,8 +37,13 @@ export default class WiblioLogoPresetCard extends Component {
 
   get disabled() {
     return (
-      this.exporting || !["logo", "icon"].includes(this.args.selection.output)
+      Boolean(this.exporting) ||
+      !["logo", "icon"].includes(this.args.selection.output)
     );
+  }
+
+  get bundling() {
+    return this.exporting === "bundle";
   }
 
   get downloadTitle() {
@@ -67,27 +76,28 @@ export default class WiblioLogoPresetCard extends Component {
   }
 
   @action
-  async export() {
-    if (this.disabled) {
+  async export(type) {
+    if (this.exporting || (type === "single" && this.disabled)) {
       return;
     }
-    this.exporting = true;
+    this.exporting = type;
     this.error = undefined;
     const { output, mode, format } = this.args.selection;
     try {
+      if (type === "bundle") {
+        await downloadPresetBundle(this.args.presetId, this.args.model);
+        return;
+      }
       const rendered = renderLogo(this.options(output), this.args.model);
-      const blob =
-        format === "svg"
-          ? new Blob([rendered.source], { type: "image/svg+xml;charset=utf-8" })
-          : await pngBlob(rendered, output === "icon" ? 512 : 2048);
-      download(
-        blob,
-        `wiblio-${this.args.presetId}-${output}-${mode}.${format}`
-      );
+      await downloadLogo(rendered, {
+        name: presetFilename(this.args.presetId, output, mode),
+        format,
+        width: presetWidth(output),
+      });
     } catch {
       this.error = i18n("wiblio_logo.export_error");
     } finally {
-      this.exporting = false;
+      this.exporting = undefined;
     }
   }
 
@@ -170,10 +180,20 @@ export default class WiblioLogoPresetCard extends Component {
           @icon="download"
           @translatedTitle={{this.downloadTitle}}
           aria-label={{this.downloadTitle}}
-          @action={{this.export}}
+          @action={{fn this.export "single"}}
           @disabled={{this.disabled}}
         />
       </Form>
+      <DButton
+        class="btn-default wiblio-logo-preset-card__bundle"
+        @action={{fn this.export "bundle"}}
+        @disabled={{this.exporting}}
+        @icon="download"
+        @isLoading={{this.bundling}}
+        @label="wiblio_logo.bundle"
+        @translatedTitle={{i18n "wiblio_logo.bundle_hint" preset=this.title}}
+        aria-label={{i18n "wiblio_logo.bundle_label" preset=this.title}}
+      />
       {{#if this.error}}
         <p
           class="wiblio-logo-preset-card__error"

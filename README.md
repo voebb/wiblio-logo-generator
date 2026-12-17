@@ -1,13 +1,25 @@
 # Wiblio Logo Generator
 
-A visual Discourse plugin prototype at `/wiblio-logo` (login required). Restart the
-development server after installing the plugin. No site setting is required.
+A Discourse plugin at `/wiblio-logo` (login required). Restart the
+development server after installing the plugin. No generator-specific site setting is required.
 
-The generator provides live SVG previews, SVG/PNG downloads, six fixed presets,
-a community logo editor with four optional pictograms, preset icons, and a QR
-print template.
-All lettering is outlined, so exported assets need no installed font or external
-resources. The interface is available in German and English.
+Requires Discourse `2026.12.0-latest` or newer. Compatibility support starts with
+this version; older Discourse releases are unsupported. Future `d-compat` branches
+may preserve tested versions from this baseline onward.
+
+## Opening the generator
+
+The general sidebar links to the six Wiblio presets and a separate free-text
+editor. This entry is available to signed-in accounts without a default
+community, including site administrators and global moderators. The server
+also checks access when opening the general route or requesting its data.
+
+From a community member list, the link in `group-details-after` passes the
+group's serialized `community_category_id` as `community_id`. Everyone
+entering here, including administrators, sees only the registered community
+editor. Its name comes from the category and appears directly in the artwork.
+Ordinary groups do not show the link. See [community invitations](docs/community-invitations.md)
+for permissions, the permanent QR link, and deployment requirements.
 
 See [the complete file inventory](docs/prototype-files.md) for every added source
 file and its purpose.
@@ -17,19 +29,20 @@ invitation-link design, and icon/emoji/upload integration.
 
 ## Layout and color decisions
 
-- The top-level choice separates Community logos from Wiblio logos. Community
-  logos are configurable and offer logo/QR-print output. Wiblio logos are visible
-  only when the signed-in user is an administrator and the server returns
-  `can_use_wiblio_logo: true`; moderators receive no such capability.
-  Workspace navigation uses standard Discourse nav-pills labeled Wiblio and
-  Community, without descriptions.
-- The Wiblio workspace lists every preset as its own tile, with logo and icon
-  previews side by side. Exactly one asset across the list is selected, initially
-  the Default logo; only its tile can download. Each tile retains its own
-  Default/Inverted variant and PNG/SVG format, including while inactive.
-  The selection and tile preferences survive workspace switches. Presets cannot be customized
-  and have no QR-print output. PNG widths are fixed at 2048 pixels for logos and
-  512 pixels for icons. Community drafts also survive workspace switches.
+- The general generator opens on Wiblio. Switch to Custom logo to edit
+  the name. Switching between these tabs preserves the draft and the selections
+  on the six preset tiles. Both editors have German and English labels.
+- Each preset tile shows logo and icon previews. Select either preview for a
+  single download in the chosen mode and format. The Default logo starts
+  selected. Every tile also has its own ZIP download, independent of selection.
+  The archive contains eight files for that preset. Both logo and icon come in
+  standard and inverted colors, each as SVG and PNG. PNG widths are 2048 pixels
+  for logos and 512 pixels for icons. The browser builds the ZIP locally.
+- In the free-text and community editors, the Discourse icon picker lists only
+  symbols available in the forum's sprite. A symbol can be selected or cleared
+  for the current logo. Downloads embed its vector geometry and the lettering
+  outlines, so no font, external sprite or network connection is needed to
+  display them. The choice never changes the community settings.
 - Controls, including inputs/selects, and preset tiles use the Wiblio `lg` radius; asset/preview surfaces
   use `md`, with Discourse token fallbacks. Selected surfaces follow the forum
   category buttons' selected background and hover-border tokens. Inverted asset
@@ -44,12 +57,14 @@ invitation-link design, and icon/emoji/upload integration.
   output shows a single camera without a bubble for Conference, W for Default
   and Beta, D for Dev, S for Staging, and a pen for Office, on a circular surface
   background. Office also places the pen directly in the logo's extended shadow.
-- Icon output is available only for the six fixed Wiblio presets. Community
-  controls do not include a preset selector or icon output. Their community name
-  and pictogram are independently configurable. A community name is required,
-  including for print output; whitespace-only names cannot be exported. Both
-  community outputs use a PNG/SVG dropdown and one download button, like the
-  preset tiles. Format selection survives output and workspace switches.
+- Separate icon output is available only for the six fixed Wiblio presets.
+  A non-blank name is required for custom logo and QR-print downloads.
+  Both use a PNG/SVG dropdown and one labeled download button.
+  The live preview sits beside the settings or above them on small screens.
+  Keyboard-accessible radio groups show palette colors directly.
+  A logo PNG has a width selector and shows its calculated pixel dimensions.
+  SVGs are scalable and print templates stay A4. Format and width choices survive
+  output and workspace switches. Only the selected artwork is rendered.
 - The nameplate stays on one line. Its width may grow to 150% of the logo's base
   width, including the icon extension and shadow. Text then shrinks from 44 to
   24 drawing units. Longer names and unsupported characters block that export.
@@ -77,31 +92,49 @@ invitation-link design, and icon/emoji/upload integration.
   PNG rasterization maps the SVG to the exact integer pixel dimensions, avoiding
   transparent edge pixels from fractional physical-unit conversion.
 
-## Prototype boundaries
+## Community invitations and remaining prototype features
 
-The QR payload is **https://example.org/wiblio-demo**, visibly marked as a demo
-both in the interface and on the printed artwork. This prototype neither creates
-invitations nor changes group membership. It does not save configurations, replace
-the site's current logo, or generate ICO/manifest bundles.
+Registered communities use a permanent, revocable URL hosted on this Discourse
+instance. Site administrators and moderators assigned to the category can
+manage and export the QR invitation. Members, including owners and TL4 users,
+can export their named logo. This feature requires the Wiblio plugin with
+its shared community management and member group checks.
+A manager can create or renew this community's QR invitation within their
+daily quota. General Discourse invitation permissions remain unchanged.
+Managers can copy the link and check the invitation expiry in the print view.
+A scan only redirects to a valid native
+Discourse invitation. Expired or exhausted invites
+are renewed explicitly in the generator while keeping the printed URL unchanged.
+No external QR or link service is used.
 
-Next steps are server-authorized group-owner configuration, stable revocable
-invitation URLs backed by Discourse invitations, and optional community-header
-integration. QR invitation handling should remain separate from public logo
-configuration.
+The free-text editor provides a demonstration QR print
+with **https://example.org/wiblio-demo**, visibly marked on screen and in print.
+It creates no invitation. Drafts are temporary and do not replace the site logo.
+The picker excludes emoji and user uploads.
 
 ## Checks
 
-Run the request specs from the Discourse root with plugins enabled:
+Run the request and system specs from the Discourse root with plugins enabled.
 
 ```sh
-LOAD_PLUGINS=1 bin/rspec plugins/wiblio-logo-generator/spec/requests/generator_controller_spec.rb
+LOAD_PLUGINS=1 bin/rspec plugins/wiblio-logo-generator/spec
 bin/lint --fix plugins/wiblio-logo-generator
 ```
 
+Run the test database migrations before the request specs. Public CI runs
+the standalone workshop, including the checks that community routes stay
+unavailable. It does not need credentials for a private repository.
+
+For the full integration suite, install the matching Wiblio plugin in
+`plugins/wiblio`, run the test migrations again, then run the same command.
+This exercises community membership, moderator permissions and QR invitations.
+Run this suite together with the Wiblio specs before deploying community changes.
+
 The browser tests are available at `/tests?target=wiblio-logo-generator` on a local
-development server. They cover the workshop route, presets, name fitting and
+development server. They cover community query parameters, fixed names, invitation creation/revocation,
+QR visibility, the workshop route, presets, name fitting and
 validation, selected output, preset-only icons, explicit logo/icon color modes,
-admin-only workspace visibility, independent drafts, per-tile preset exports,
+sidebar and member access, independent drafts, per-tile downloads and ZIPs,
 transparent/fixed-light print output, icon composition, nameplate
 alignment, centered print connectors, portable SVGs, QR colors, and PNG proportions.
 Desktop and mobile preview screenshots and example

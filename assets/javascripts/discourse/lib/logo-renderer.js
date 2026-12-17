@@ -1,4 +1,5 @@
 import brand from "discourse/plugins/wiblio-logo-generator/discourse/lib/brand-glyphs";
+import appendDiscourseIcon from "discourse/plugins/wiblio-logo-generator/discourse/lib/discourse-icon";
 import { LOGO_PRESETS } from "discourse/plugins/wiblio-logo-generator/discourse/lib/logo-presets";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -15,16 +16,9 @@ const ICONS = {
     "M7 10h10v12H7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z",
     "m18 13 8-4v14l-8-4Z",
   ],
-  book: ["M3 6q7-3 12 1v20q-5-4-12-1Zm26 0q-7-3-12 1v20q5-4 12-1Z"],
   pen: [
     "M5 21 21 5l6 6L11 27l-8 2Z",
     "M23 3a3 3 0 0 1 4 0l2 2a3 3 0 0 1 0 4l-1 1-6-6Z",
-  ],
-  chat: [
-    "M5 4h22a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H13L4 31v-7a3 3 0 0 1-2-3V7a3 3 0 0 1 3-3Z",
-  ],
-  star: [
-    "m16 1 4.5 9.4L31 12l-7.5 7.3L25.3 30 16 25l-9.3 5 1.8-10.7L1 12l10.5-1.6Z",
   ],
 };
 
@@ -150,7 +144,7 @@ function logoIcon(parent, icon, x, y, size, palette) {
   } else {
     group.setAttribute("fill", palette.secondary);
   }
-  for (const path of ICONS[icon] || ICONS.chat) {
+  for (const path of ICONS[icon]) {
     element("path", { d: path }, pictogram);
   }
 }
@@ -215,7 +209,8 @@ function nameplate(parent, layout, centerX, y, palette, height = 56) {
 }
 
 function logo(svg, options, palette) {
-  const baseWidth = options.icon === "none" ? 372 : 488;
+  const hasIcon = options.icon && options.icon !== "none";
+  const baseWidth = hasIcon ? 488 : 372;
   const layout = labelLayout(options.subtitle, baseWidth);
   const labelLeft =
     layout.text && layout.valid
@@ -232,13 +227,24 @@ function logo(svg, options, palette) {
     "viewBox",
     `${left - 8} -10 ${right - left + 16} ${layout.text && layout.valid ? 200 : 174}`
   );
-  if (options.icon !== "none") {
+  if (hasIcon) {
     element(
       "rect",
       { x: 60, y: 12, width: 428, height: 140, rx: 47, fill: palette.primary },
       svg
     );
-    logoIcon(svg, options.icon, 389, 41, 74, palette);
+    if (options.preset === "community") {
+      layout.missingIcon = !appendDiscourseIcon(
+        svg,
+        options.icon,
+        palette,
+        389,
+        41,
+        74
+      );
+    } else {
+      logoIcon(svg, options.icon, 389, 41, 74, palette);
+    }
   }
   badge(svg, 0, 0, palette);
   nameplate(svg, layout, labelLeft + layout.width / 2, 124, palette);
@@ -430,10 +436,14 @@ export function renderLogo(options, model) {
   };
 }
 
+export function pngHeight(rendered, width) {
+  return Math.round((width * rendered.height) / rendered.width);
+}
+
 export async function pngBlob(
   rendered,
   width,
-  height = Math.round((width * rendered.height) / rendered.width)
+  height = pngHeight(rendered, width)
 ) {
   const svg = new DOMParser().parseFromString(
     rendered.source,
@@ -458,11 +468,25 @@ export async function pngBlob(
   });
 }
 
-export function download(blob, filename) {
+export function logoBlob(rendered, format, width, height) {
+  return format === "svg"
+    ? new Blob([rendered.source], { type: "image/svg+xml;charset=utf-8" })
+    : pngBlob(rendered, width, height);
+}
+
+export async function downloadLogo(rendered, { name, format, width, height }) {
+  const blob = await logoBlob(rendered, format, width, height);
+  downloadBlob(blob, `${name}.${format}`);
+}
+
+export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    anchor.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
