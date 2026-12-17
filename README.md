@@ -1,4 +1,4 @@
-# Wiblio logo generator
+# Wiblio Logo Generator
 
 A visual Discourse plugin prototype at `/wiblio-logo` (login required). Restart the
 development server after installing the plugin. No site setting is required.

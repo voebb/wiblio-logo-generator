@@ -5,6 +5,8 @@
 # version: 0.1.0
 # authors: Wiblio
 
+# Developed by enstef.
+
 register_asset "stylesheets/common/wiblio-logo.scss"
 
 module ::WiblioLogo
